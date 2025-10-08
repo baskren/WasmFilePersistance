@@ -43,6 +43,8 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <WasmShellEnableIDBFS>true</WasmShellEnableIDBFS>
     </PropertyGroup>
-
+    <ItemGroup>
+        <EmbeddedResource Include="Platforms/WebAssembly/WasmScripts/**/*.*" />
+    </ItemGroup>
 
 </Project>

@@ -1,11 +1,14 @@
 using System.Linq;
+using Path = System.IO.Path;
 
 namespace WasmFilePersistance;
 
 public sealed partial class MainPage : Page
 {
-    const string TestFileName = "test.txt";
-    private TextBlock TextBlock;
+    private const string TestFileName = "test.txt";
+    private readonly TextBlock _fileTextBlock;
+    
+    private readonly TextBlock _cookieTextBlock;
     
     public MainPage()
     {
@@ -16,8 +19,11 @@ public sealed partial class MainPage : Page
                 .HorizontalAlignment(HorizontalAlignment.Center)
                 .Children(
                     new TextBlock()
-                        .Name(out TextBlock)
-                        .Text("Hello Uno Platform!")
+                        .Name(out _fileTextBlock)
+                        .Text("File value will be here"),
+                    new TextBlock()
+                        .Name(out _cookieTextBlock)
+                        .Text("Cookie value will be here")
                 ));
 
         Loaded += OnMainPageLoaded;
@@ -25,29 +31,55 @@ public sealed partial class MainPage : Page
 
     private async void OnMainPageLoaded(object sender, RoutedEventArgs e)
     {
-        
-        
-        var files = await ApplicationData.Current.LocalFolder.GetFilesAsync();
-        if (!files.Any(f => f.Name == TestFileName))
+
+#if BROWSERWASM
+        if (WasmInterop.IsIdbfsEnabled())
         {
-            Console.WriteLine("Test file not found");
-            System.Diagnostics.Debug.WriteLine("Test file not found");
+            Console.WriteLine("Idbfs enabled");
+            System.Diagnostics.Debug.WriteLine("Idbfs enabled");
+        }
+        else
+        {
+            Console.WriteLine("Idbfs NOT enabled");
+            System.Diagnostics.Debug.WriteLine("Idbfs NOT enabled");
+        }
+
+        await UpdateCookieValue();
+        
+#endif
+        
+        await UpdateFileValue();
+    }
+    
+    private async Task UpdateFileValue()
+    {
+        Console.WriteLine("UpdateFileValue: ENTER");
+        var count = 0;
+        var files = await ApplicationData.Current.LocalFolder.GetFilesAsync();
+        if (files.All(f => f.Name != TestFileName))
+        {
+            Console.WriteLine("TUpdateFileValue: est file not found");
+            System.Diagnostics.Debug.WriteLine("UpdateFileValue: Test file not found");
             var file = await ApplicationData.Current.LocalFolder.CreateFileAsync(TestFileName, CreationCollisionOption.ReplaceExisting);
             await using var stream = await file.OpenStreamForWriteAsync();
             await using var writer = new StreamWriter(stream);
-            await writer.WriteAsync("0");
+            await writer.WriteAsync(count.ToString());
+            Console.WriteLine("UpdateFileValue: File Created");
         }
         
-        
-        var readFile = await https://platform.uno/docs/articles/features/windows-storage.html.GetFileAsync(TestFileName);
+        Console.WriteLine("UpdateFileValue: A");
+        var readFile = await ApplicationData.Current.LocalFolder.GetFileAsync(TestFileName);
+        Console.WriteLine($"Read file: {readFile?.Path}");
         if (readFile != null)
         {
+            
             await using var readStream = await readFile.OpenStreamForReadAsync();
             using var reader = new StreamReader(readStream);
             var line = await reader.ReadLineAsync();
-            TextBlock.Text = line;
+            count = int.Parse(line);
+            _fileTextBlock.Text = $"File content: [{line}]";
         }
-        var count = int.Parse(TextBlock.Text);
+
         count++;
         
         var writeFile = await ApplicationData.Current.LocalFolder.CreateFileAsync(TestFileName, CreationCollisionOption.ReplaceExisting);
@@ -64,21 +96,24 @@ public sealed partial class MainPage : Page
             await using var readStream = await readFile.OpenStreamForReadAsync();
             using var reader = new StreamReader(readStream);
             var line = await reader.ReadLineAsync();
-            Console.WriteLine($"Next launch value will be: {line}");
-            System.Diagnostics.Debug.WriteLine($"Next launch value will be: {line}");
+            _fileTextBlock.Text += $", next launch value should be: {line}";
         }
         
-        #if BROWSERWASM
-        if (WasmInterop.IsIdbfsEnabled())
-        {
-            Console.WriteLine("Idbfs enabled");
-            System.Diagnostics.Debug.WriteLine("Idbfs enabled");
-        }
-        else
-        {
-            Console.WriteLine("Idbfs NOT enabled");
-            System.Diagnostics.Debug.WriteLine("Idbfs NOT enabled");
-        }
-#endif
     }
+
+    #if BROWSERWASM
+    private async Task UpdateCookieValue()
+    {
+        if (!WasmInterop.TryGetCookie("AppLoadCycles", out var cookieValue))
+            cookieValue = "0";
+
+        var count = int.Parse(cookieValue);
+        WasmInterop.SetCookie("AppLoadCycles", (++count).ToString());
+        var success = WasmInterop.TryGetCookie("AppLoadCycles", out var nextCookieValue);
+        if (!success)
+            throw new Exception("Failed to get cookie value");
+        
+        _cookieTextBlock.Text = $"Cookie: AppLoadCycles=[{cookieValue}], next launch should be: {nextCookieValue}";
+    }
+    #endif
 }
