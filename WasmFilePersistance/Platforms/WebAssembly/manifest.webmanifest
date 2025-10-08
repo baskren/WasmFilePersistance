@@ -1,0 +1,10 @@
+{
+  "background_color": "#ffffff",
+  "description": "WasmFilePersistance",
+  "display": "standalone",
+  "name": "WasmFilePersistance",
+  "short_name": "WasmFilePersistance",
+  "start_url": "/index.html",
+  "theme_color": "#ffffff",
+  "scope": "/"
+}
